@@ -116,3 +116,17 @@ jobs:
           if ! gh issue list --state open --search "$title in:title" --json number --jq '.[0].number' | grep -q .; then
             gh issue create --title "$title" --assignee "$GITHUB_REPOSITORY_OWNER" --body "Ningún disparo de la mañana logró publicar (o GitHub no los entregó). Revisa los runs de hoy y publica a mano: Actions → Zero-Day Monday → Run workflow → \`publish\`. Run: $RUN"
           fi
+
+      - name: Avisar si el token de cron-job.org está por vencer
+        if: always() && vars.CRON_TOKEN_EXPIRES_AT != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EXP: ${{ vars.CRON_TOKEN_EXPIRES_AT }}
+        run: |
+          days=$(( ( $(date -ud "$EXP" +%s) - $(date -u +%s) ) / 86400 ))
+          if [ "$days" -le 14 ]; then
+            title="El token de cron-job.org vence pronto"
+            if ! gh issue list --state open --search "$title in:title" --json number --jq '.[0].number' | grep -q .; then
+              gh issue create --title "$title" --assignee "$GITHUB_REPOSITORY_OWNER" --body "Quedan ${days} días (vence ${EXP}). Regenera el token fine-grained \`zeroday-monday-cron\` (solo este repo, Actions: Read and write), pégalo en el header Authorization del cronjob en cron-job.org y actualiza la variable: \`gh variable set CRON_TOKEN_EXPIRES_AT --body AAAA-MM-DD\`. Aprovecha de revisar si \`X-GitHub-Api-Version: 2022-11-28\` sigue vigente (GitHub anunció su fin para el 2028-03-10)."
+            fi
+          fi
