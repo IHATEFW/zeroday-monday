@@ -13,7 +13,7 @@ import json
 import logging
 import os
 import sys
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -95,13 +95,25 @@ def cmd_run(args) -> int:
     if args.scheduled and not args.force:
         # GitHub Actions trabaja en UTC y Chile cambia de horario: el cron dispara dos veces y aquí
         # decidimos cuál de las dos es "las 07:30 locales". También evitamos doble publicación.
-        hour = int(settings.get("publish_hour", 7))
-        if now_local.weekday() != 0 or not (hour <= now_local.hour < hour + 3):
-            log.info("fuera de la ventana de publicación (%s), nada que hacer", now_local.isoformat())
+        # GitHub a veces descarta eventos `schedule` sin avisar (pasó el 2026-11-30), así que el cron
+        # dispara muchas veces durante la mañana: la primera que caiga dentro de la ventana publica y
+        # las demás ven el historial y no hacen nada. Pasada la ventana, si no hubo post, falla y avisa.
+        if now_local.weekday() != 0:
+            log.info("hoy no es lunes (%s), nada que hacer", now_local.isoformat())
             return 0
         if state.already_posted_this_week(history, now_local.date()):
             log.info("ya se publicó esta semana, nada que hacer")
             return 0
+        start = now_local.replace(hour=int(settings.get("publish_hour", 7)),
+                                  minute=int(settings.get("publish_minute", 30)), second=0, microsecond=0)
+        end = start + timedelta(hours=float(settings.get("publish_window_hours", 4)))
+        if now_local < start:
+            log.info("todavía no es hora (%s), nada que hacer", now_local.isoformat())
+            return 0
+        if now_local >= end:
+            log.error("son las %s y no se publicó nada esta semana", now_local.strftime("%H:%M"))
+            gh_output("missed", "true")
+            return 1
 
     token_check()
     stories = ranked(sources, history)

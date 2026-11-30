@@ -114,7 +114,7 @@ python -m zdm card-demo           # regenera assets/example-card.png
 Cada post publicado queda en `posts/AAAA-MM-DD/` (texto, imagen y metadatos) y en `data/history.json`, que también sirve para no repetir temas.
 
 ## Notas
-- **Puntualidad:** GitHub Actions puede atrasar los cron unos minutos (a veces 15-30) en horas de mucha carga. Si necesitas 07:30 exacto, programa en [cron-job.org](https://cron-job.org) una llamada al endpoint `workflow_dispatch` con `mode=publish`.
+- **Puntualidad:** GitHub Actions puede atrasar los cron (a veces 15-30 min) e incluso **descartarlos** sin avisar. Por eso el workflow dispara cada 20 min entre 07:30 y 11:30 locales, publica una sola vez por semana y, si a las 11:30 no hay post, falla y abre un issue. Si necesitas 07:30 exacto, programa en [cron-job.org](https://cron-job.org) una llamada al endpoint `workflow_dispatch` con `mode=scheduled` (respeta la ventana y no publica dos veces).
 - **Repos inactivos:** GitHub pausa los workflows programados después de 60 días sin actividad. Como cada publicación hace un commit, eso no debería pasar.
 - **Contenido de terceros:** los artículos se pasan al modelo como datos, con instrucciones explícitas de no seguir nada de lo que digan (por si algún artículo trae una prompt injection).
 - **Si algo falla:** si no se puede subir la imagen, igual publica solo el texto; si falla la publicación, el job queda en rojo y GitHub te manda un correo.

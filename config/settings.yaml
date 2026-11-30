@@ -1,8 +1,9 @@
 # Ajustes generales. Todo lo sensible (tokens) va en GitHub Secrets, nunca acá.
 
 timezone: America/Santiago
-publish_hour: 7          # el workflow corre dos veces (por el horario de verano) y solo publica a esta hora local
+publish_hour: 7            # hora local de publicación (America/Santiago, con cambio de horario resuelto)
 publish_minute: 30
+publish_window_hours: 4  # si el cron de GitHub se atrasa o se pierde, se reintenta hasta las 11:30
 
 brand:
   series: "ZERO-DAY MONDAY"      # aparece en la imagen

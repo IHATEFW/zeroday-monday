@@ -2,16 +2,20 @@ name: Zero-Day Monday
 
 on:
   schedule:
-    # GitHub usa UTC y Chile cambia de horario. Disparamos dos veces y el script
-    # publica solo en la que cae a las 07:30 en America/Santiago:
-    - cron: "30 10 * * 1"  # 07:30 horario de verano (UTC-3)
-    - cron: "30 11 * * 1"  # 07:30 horario de invierno (UTC-4)
+    # GitHub usa UTC, Chile cambia de horario y GitHub a veces DESCARTA eventos schedule sin
+    # avisar (el 2026-11-30 no llegó ninguno). Por eso disparamos cada 20 min toda la mañana:
+    # el script publica en el primero que cae desde las 07:30 locales y el resto no hace nada.
+    # Si a las 11:30 locales no hay post de la semana, el run falla y abre un issue (correo).
+    - cron: "30,50 10 * * 1"     # 07:30 en verano (UTC-3) / 06:30 en invierno (se ignora)
+    - cron: "10,30,50 11-14 * * 1"
+    - cron: "10,40 15 * * 1"
+    - cron: "15 16,18 * * 1"     # vigilante: ya pasó la ventana en ambos horarios
   workflow_dispatch:
     inputs:
       mode:
-        description: "dry-run genera el post sin publicarlo; publish lo sube a LinkedIn ahora"
+        description: "dry-run genera el post sin publicarlo; publish lo sube a LinkedIn ahora; scheduled se comporta como el cron (para un disparador externo)"
         type: choice
-        options: [dry-run, publish, candidates]
+        options: [dry-run, publish, scheduled, candidates]
         default: dry-run
 
 permissions:
@@ -28,6 +32,10 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+        with:
+          # la punta de main, no el SHA del disparo: un run en cola tiene que ver el post que
+          # acaba de publicar el anterior en data/history.json, o se publicaría dos veces
+          ref: main
 
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5.6.0
         with:
@@ -48,7 +56,7 @@ jobs:
           EVENT: ${{ github.event_name }}
           MODE: ${{ inputs.mode }}
         run: |
-          if [ "$EVENT" = "schedule" ]; then
+          if [ "$EVENT" = "schedule" ] || [ "$MODE" = "scheduled" ]; then
             python -m zdm run --scheduled
           elif [ "$MODE" = "publish" ]; then
             python -m zdm run --force
@@ -67,7 +75,7 @@ jobs:
           if-no-files-found: ignore
 
       - name: Commit del historial
-        if: github.event_name == 'schedule' || inputs.mode == 'publish'
+        if: github.event_name == 'schedule' || inputs.mode == 'publish' || inputs.mode == 'scheduled'
         run: |
           git config user.name "IHATEFW"
           git config user.email "120272906+IHATEFW@users.noreply.github.com"
@@ -96,4 +104,15 @@ jobs:
           title="El token de LinkedIn vence pronto"
           if ! gh issue list --state open --search "$title in:title" --json number --jq '.[0].number' | grep -q .; then
             gh issue create --title "$title" --body "Quedan ${DAYS} días. Corre \`python scripts/linkedin_auth.py\` en tu máquina para renovarlo (actualiza los secrets solo)."
+          fi
+
+      - name: Avisar que el lunes pasó sin post
+        if: failure() && steps.run.outputs.missed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          title="🚨 Zero-Day Monday no se publicó el $(TZ=America/Santiago date +%Y-%m-%d)"
+          if ! gh issue list --state open --search "$title in:title" --json number --jq '.[0].number' | grep -q .; then
+            gh issue create --title "$title" --assignee "$GITHUB_REPOSITORY_OWNER" --body "Ningún disparo de la mañana logró publicar (o GitHub no los entregó). Revisa los runs de hoy y publica a mano: Actions → Zero-Day Monday → Run workflow → \`publish\`. Run: $RUN"
           fi
