@@ -19,5 +19,23 @@
     ],
     "urn": "urn:li:share:7531559344920866816",
     "url": "https://www.linkedin.com/feed/update/urn:li:share:7531559344920866816/"
+  },
+  {
+    "date": "2026-11-30T13:08:20.305005-03:00",
+    "title": "Fail2Install (CVE-2026-132165): Drupal Installer Flaw Lets Attackers Take Over Sites and Run Code",
+    "key": "CVE-2026-132165",
+    "cves": [
+      "CVE-2026-132165",
+      "CVE-2026-136716"
+    ],
+    "links": [
+      "https://nvd.nist.gov/vuln/detail/CVE-2026-136716",
+      "https://nvd.nist.gov/vuln/detail/CVE-2026-132165",
+      "https://www.stepsecurity.io/blog/fail2install-cve-2026-132165",
+      "https://thehackernews.com/2026/11/drupal-warns-of-new-highly-critical.html",
+      "https://thehackernews.com/2026/11/drupal-fail2install-exploit-details.html"
+    ],
+    "urn": "urn:li:share:7533200708712472576",
+    "url": "https://www.linkedin.com/feed/update/urn:li:share:7533200708712472576/"
   }
 ]
